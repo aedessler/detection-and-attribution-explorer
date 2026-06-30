@@ -1,0 +1,1001 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Synthetic Detection and Attribution Explorer</title>
+  <style>
+    :root {
+      --ink: #1f2937;
+      --muted: #6b7280;
+      --border: #d1d5db;
+      --panel: #f9fafb;
+      --grid: #d1d5db;
+      --ghg: #1f77b4;
+      --aer: #ff7f0e;
+      --volc: #9467bd;
+      --obs: #111827;
+      --fit: #2ca02c;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: white;
+      line-height: 1.45;
+    }
+
+    main {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 28px 20px 40px;
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: 1.8rem;
+      line-height: 1.15;
+    }
+
+    p {
+      max-width: 980px;
+      margin: 0 0 14px;
+    }
+
+    .equation {
+      display: inline-block;
+      margin: 8px 0 18px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--panel);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 1rem;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: minmax(210px, 1fr) minmax(220px, 1fr) minmax(220px, 1fr) minmax(220px, 1fr) minmax(180px, 0.8fr);
+      gap: 16px;
+      align-items: start;
+      margin: 18px 0 18px;
+    }
+
+    .card {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      background: var(--panel);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    .control-title,
+    label {
+      display: block;
+      font-weight: 650;
+      margin-bottom: 8px;
+    }
+
+    select {
+      width: 100%;
+      font: inherit;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: white;
+    }
+
+    .slider {
+      position: relative;
+      height: 34px;
+      margin: 8px 0;
+      touch-action: none;
+      cursor: pointer;
+    }
+
+    .slider-track {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 15px;
+      height: 4px;
+      border-radius: 999px;
+      background: #d1d5db;
+    }
+
+    .slider-fill {
+      position: absolute;
+      top: 15px;
+      height: 4px;
+      border-radius: 999px;
+      background: #9ca3af;
+    }
+
+    .slider-thumb {
+      position: absolute;
+      top: 6px;
+      width: 22px;
+      height: 22px;
+      border: 2px solid #374151;
+      border-radius: 999px;
+      background: white;
+      transform: translateX(-50%);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.20);
+    }
+
+    .slider:focus-visible .slider-thumb {
+      outline: 3px solid #93c5fd;
+      outline-offset: 2px;
+    }
+
+    .value-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.94rem;
+      color: var(--muted);
+    }
+
+    .value {
+      font-weight: 700;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .correct-values {
+      display: grid;
+      grid-template-columns: auto repeat(3, minmax(130px, 170px));
+      gap: 10px;
+      align-items: stretch;
+      margin: -4px 0 18px;
+      max-width: 740px;
+    }
+
+    .correct-label {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font: inherit;
+      font-weight: 650;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: white;
+    }
+
+    .correct-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--panel);
+      padding: 8px 10px;
+    }
+
+    .correct-box.hidden {
+      display: none;
+    }
+
+    .correct-name {
+      display: block;
+      color: var(--muted);
+      font-size: 0.82rem;
+      margin-bottom: 2px;
+    }
+
+    .correct-number {
+      display: block;
+      font-weight: 750;
+      font-variant-numeric: tabular-nums;
+      font-size: 1.05rem;
+    }
+
+    button {
+      font: inherit;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: white;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #f3f4f6;
+    }
+
+    .metric {
+      font-size: 2rem;
+      font-weight: 750;
+      font-variant-numeric: tabular-nums;
+      margin-top: 4px;
+    }
+
+    .metric-label {
+      color: var(--muted);
+      font-size: 0.92rem;
+      margin-top: 4px;
+    }
+
+    .plot-wrap {
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 14px 10px;
+      background: white;
+      overflow-x: auto;
+    }
+
+    svg {
+      display: block;
+      width: 100%;
+      min-width: 900px;
+      height: auto;
+      user-select: none;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin: 12px 0 0;
+      font-size: 0.94rem;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 24px;
+      height: 0;
+      border-top: 3px solid;
+      display: inline-block;
+    }
+
+    .note {
+      color: var(--muted);
+      font-size: 0.94rem;
+      margin-top: 12px;
+    }
+
+    @media (max-width: 950px) {
+      .controls {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Synthetic detection-and-attribution explorer</h1>
+
+  <p>
+    This page shows a simplified zero-dimensional attribution problem. The observed time series could be
+    something like annual maximum 1-day rainfall averaged over a region. The model asks whether that observed
+    record contains the greenhouse-gas fingerprint, the aerosol fingerprint, the volcano fingerprint, or some
+    combination of them.
+  </p>
+
+  <div class="equation">
+    y(t) = β<sub>GHG</sub>G(t) + β<sub>AER</sub>A(t) + β<sub>VOLC</sub>V(t) + ε(t)
+  </div>
+
+  <p>
+    This version uses one synthetic observed time series: GHG + aerosol + volcano. Move the sliders.
+    Your goal is to make the green line, which is the fitted sum of the fingerprints, best approximate
+    the black line, which is the synthetic observation. The best visual fit also minimizes the RMS error.
+  </p>
+
+  <p>
+    The best you can do is an RMS error of <span id="bestRmsText">--</span>. The box below shows the
+    potential improvement: the current RMS error minus the best possible RMS error. Your goal is to get this
+    value as close to zero as possible.
+  </p>
+
+  <p>
+    The left panel shows the individual scaled fingerprints:
+    β<sub>GHG</sub>G(t), β<sub>AER</sub>A(t), and β<sub>VOLC</sub>V(t). These curves change as you move the sliders.
+    The right panel shows the synthetic observation in black and the fitted sum,
+    β<sub>GHG</sub>G(t) + β<sub>AER</sub>A(t) + β<sub>VOLC</sub>V(t), in green.
+  </p>
+
+  <section class="controls" aria-label="Controls">
+    <div class="card">
+      <div class="control-title">Observed time series</div>
+      <p class="metric-label">
+        GHG + aerosol + volcano attributed signal
+      </p>
+      <div class="buttons">
+        <button id="setZero" type="button">Set all to zero</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="control-title">GHG coefficient, β<sub>GHG</sub></div>
+      <div id="ghgSlider" class="slider" role="slider" tabindex="0" aria-label="GHG coefficient" aria-valuemin="-1.5" aria-valuemax="1.5" aria-valuenow="0">
+        <div class="slider-track"></div>
+        <div class="slider-fill"></div>
+        <div class="slider-thumb"></div>
+      </div>
+      <div class="value-row">
+        <span>Value</span>
+        <span class="value" id="ghgValue">0.00</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="control-title">Aerosol coefficient, β<sub>AER</sub></div>
+      <div id="aerSlider" class="slider" role="slider" tabindex="0" aria-label="Aerosol coefficient" aria-valuemin="-1.5" aria-valuemax="1.5" aria-valuenow="0">
+        <div class="slider-track"></div>
+        <div class="slider-fill"></div>
+        <div class="slider-thumb"></div>
+      </div>
+      <div class="value-row">
+        <span>Value</span>
+        <span class="value" id="aerValue">0.00</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="control-title">Volcano coefficient, β<sub>VOLC</sub></div>
+      <div id="volcSlider" class="slider" role="slider" tabindex="0" aria-label="Volcano coefficient" aria-valuemin="-1.5" aria-valuemax="1.5" aria-valuenow="0">
+        <div class="slider-track"></div>
+        <div class="slider-fill"></div>
+        <div class="slider-thumb"></div>
+      </div>
+      <div class="value-row">
+        <span>Value</span>
+        <span class="value" id="volcValue">0.00</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="control-title">Potential improvement</div>
+      <div class="metric" id="improvementValue">0.00</div>
+      <div class="metric-label" id="improvementLabel">
+        Current RMS error minus best possible RMS error
+      </div>
+    </div>
+  </section>
+
+  <section class="correct-values" aria-label="Correct coefficient values">
+    <button id="correctValuesButton" type="button">Show Correct Values</button>
+    <div class="correct-box hidden">
+      <span class="correct-name">GHG</span>
+      <span class="correct-number" id="correctGhg">--</span>
+    </div>
+    <div class="correct-box hidden">
+      <span class="correct-name">Aerosol</span>
+      <span class="correct-number" id="correctAer">--</span>
+    </div>
+    <div class="correct-box hidden">
+      <span class="correct-name">Volcano</span>
+      <span class="correct-number" id="correctVolc">--</span>
+    </div>
+  </section>
+
+  <section class="plot-wrap" aria-label="Interactive plots">
+    <svg id="plot" viewBox="0 0 1180 560" role="img" aria-label="Two-panel detection and attribution plot"></svg>
+
+    <div class="legend">
+      <span class="legend-item"><span class="swatch" style="border-color: var(--ghg);"></span>β<sub>GHG</sub>G(t)</span>
+      <span class="legend-item"><span class="swatch" style="border-color: var(--aer);"></span>β<sub>AER</sub>A(t)</span>
+      <span class="legend-item"><span class="swatch" style="border-color: var(--volc);"></span>β<sub>VOLC</sub>V(t)</span>
+      <span class="legend-item"><span class="swatch" style="border-color: var(--obs);"></span>Observed time series</span>
+      <span class="legend-item"><span class="swatch" style="border-color: var(--fit); border-top-width: 4px;"></span>Sum of fitted fingerprints</span>
+    </div>
+
+    <p class="note">
+      The fingerprints and observations are synthetic. The aerosol fingerprint is designed to increase until 1970
+      and decrease after 1970. The volcano fingerprint has three short pulses, beginning in 1963, 1982, and 1992, and each lasts three years.
+      The left panel shows the fingerprints after multiplying by the selected coefficients. In a real study,
+      the fingerprints would come from climate-model ensembles.
+    </p>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  const sliderMin = -1.5;
+  const sliderMax = 1.5;
+  const sliderStep = 0.01;
+
+  const years = Array.from({ length: 71 }, (_, i) => 1950 + i);
+
+  function mean(arr) {
+    return arr.reduce((a, b) => a + b, 0) / arr.length;
+  }
+
+  function stdev(arr) {
+    const m = mean(arr);
+    return Math.sqrt(arr.reduce((s, x) => s + (x - m) ** 2, 0) / arr.length);
+  }
+
+  function standardize(arr) {
+    const m = mean(arr);
+    const sd = stdev(arr);
+    return arr.map(x => (x - m) / sd);
+  }
+
+  function mulberry32(seed) {
+    return function () {
+      let t = seed += 0x6D2B79F5;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function normalGenerator(seed) {
+    const rand = mulberry32(seed);
+    let spare = null;
+
+    return function () {
+      if (spare !== null) {
+        const value = spare;
+        spare = null;
+        return value;
+      }
+
+      let u = 0;
+      let v = 0;
+      while (u === 0) u = rand();
+      while (v === 0) v = rand();
+
+      const mag = Math.sqrt(-2.0 * Math.log(u));
+      const z0 = mag * Math.cos(2.0 * Math.PI * v);
+      const z1 = mag * Math.sin(2.0 * Math.PI * v);
+      spare = z1;
+      return z0;
+    };
+  }
+
+  function ar1Noise(n, rho, sd, seed) {
+    const randn = normalGenerator(seed);
+    const z = new Array(n);
+    z[0] = randn() * sd / Math.sqrt(1 - rho * rho);
+
+    for (let i = 1; i < n; i++) {
+      z[i] = rho * z[i - 1] + randn() * sd;
+    }
+
+    return z;
+  }
+
+  const ghgRaw = years.map(y =>
+    0.2 + 0.01 * (y - 1950) + 0.00055 * Math.max(y - 1975, 0) ** 2
+  );
+
+  const aerRaw = years.map(y => {
+    if (y <= 1970) return -1.0 + 0.10 * (y - 1950);
+    return 1.0 - 0.05 * (y - 1970);
+  });
+
+  const volcRaw = years.map(y => {
+    if (y === 1963) return -0.8;
+    if (y === 1964) return -0.55;
+    if (y === 1965) return -0.25;
+    if (y === 1982) return -0.9;
+    if (y === 1983) return -0.6;
+    if (y === 1984) return -0.3;
+    if (y === 1992) return -1.0;
+    if (y === 1993) return -0.7;
+    if (y === 1994) return -0.35;
+    return 0.0;
+  });
+
+  const G = standardize(ghgRaw);
+  const A = standardize(aerRaw);
+  const V = volcRaw;
+  const noise = ar1Noise(years.length, 0.35, 0.45, 1);
+
+  function randomUniform(min, max) {
+    return min + (max - min) * Math.random();
+  }
+
+  function roundToStep(x, step = 0.01) {
+    return Math.round(x / step) * step;
+  }
+
+  function solveLinearSystem(matrix, vector) {
+    const n = vector.length;
+    const a = matrix.map((row, i) => row.concat(vector[i]));
+
+    for (let col = 0; col < n; col++) {
+      let pivotRow = col;
+      for (let row = col + 1; row < n; row++) {
+        if (Math.abs(a[row][col]) > Math.abs(a[pivotRow][col])) {
+          pivotRow = row;
+        }
+      }
+
+      if (Math.abs(a[pivotRow][col]) < 1e-12) {
+        return new Array(n).fill(0);
+      }
+
+      [a[col], a[pivotRow]] = [a[pivotRow], a[col]];
+
+      const pivot = a[col][col];
+      for (let j = col; j <= n; j++) {
+        a[col][j] /= pivot;
+      }
+
+      for (let row = 0; row < n; row++) {
+        if (row === col) continue;
+        const factor = a[row][col];
+        for (let j = col; j <= n; j++) {
+          a[row][j] -= factor * a[col][j];
+        }
+      }
+    }
+
+    return a.map(row => row[n]);
+  }
+
+  function leastSquaresCoefficients(columns, y) {
+    const p = columns.length;
+    const xtx = Array.from({ length: p }, () => new Array(p).fill(0));
+    const xty = new Array(p).fill(0);
+
+    for (let row = 0; row < y.length; row++) {
+      for (let j = 0; j < p; j++) {
+        xty[j] += columns[j][row] * y[row];
+        for (let k = 0; k < p; k++) {
+          xtx[j][k] += columns[j][row] * columns[k][row];
+        }
+      }
+    }
+
+    return solveLinearSystem(xtx, xty);
+  }
+
+  function rmsError(y, fit) {
+    return Math.sqrt(y.reduce((sum, value, i) => sum + (value - fit[i]) ** 2, 0) / y.length);
+  }
+
+  const trueCoefficients = {
+    ghg: roundToStep(randomUniform(0.70, 1.20)),
+    aer: roundToStep(randomUniform(0.45, 1.05)),
+    volc: roundToStep(randomUniform(0.90, 1.50))
+  };
+
+  const observation = {
+    label: "GHG + aerosol + volcano attributed signal",
+    truth: trueCoefficients,
+    y: noise.map((e, i) =>
+      trueCoefficients.ghg * G[i] +
+      trueCoefficients.aer * A[i] +
+      trueCoefficients.volc * V[i] +
+      e
+    )
+  };
+
+  const bestCoefficients = leastSquaresCoefficients([G, A, V], observation.y);
+  const bestFit = years.map((_, i) =>
+    bestCoefficients[0] * G[i] +
+    bestCoefficients[1] * A[i] +
+    bestCoefficients[2] * V[i]
+  );
+  const bestRms = rmsError(observation.y, bestFit);
+
+  const svg = document.getElementById("plot");
+  const ghgSlider = document.getElementById("ghgSlider");
+  const aerSlider = document.getElementById("aerSlider");
+  const volcSlider = document.getElementById("volcSlider");
+  const ghgValue = document.getElementById("ghgValue");
+  const aerValue = document.getElementById("aerValue");
+  const volcValue = document.getElementById("volcValue");
+  const improvementValue = document.getElementById("improvementValue");
+  const bestRmsText = document.getElementById("bestRmsText");
+  const improvementLabel = document.getElementById("improvementLabel");
+  const correctValuesButton = document.getElementById("correctValuesButton");
+  const correctGhg = document.getElementById("correctGhg");
+  const correctAer = document.getElementById("correctAer");
+  const correctVolc = document.getElementById("correctVolc");
+  const setZero = document.getElementById("setZero");
+
+  bestRmsText.textContent = bestRms.toFixed(2);
+  improvementLabel.textContent = `Current RMS error minus ${bestRms.toFixed(2)}`;
+  correctGhg.textContent = trueCoefficients.ghg.toFixed(2);
+  correctAer.textContent = trueCoefficients.aer.toFixed(2);
+  correctVolc.textContent = trueCoefficients.volc.toFixed(2);
+
+  const sliderValues = {
+    ghg: 0,
+    aer: 0,
+    volc: 0
+  };
+
+  const sliderMap = {
+    ghg: ghgSlider,
+    aer: aerSlider,
+    volc: volcSlider
+  };
+
+  const valueMap = {
+    ghg: ghgValue,
+    aer: aerValue,
+    volc: volcValue
+  };
+
+  const W = 1180;
+  const H = 560;
+  const panelW = 500;
+  const panelH = 420;
+  const margin = { top: 62, right: 35, bottom: 58, left: 62 };
+  const gap = 55;
+  const leftX0 = 50;
+  const rightX0 = leftX0 + panelW + gap;
+
+  function getCssColor(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  function clamp(x, lo, hi) {
+    return Math.max(lo, Math.min(hi, x));
+  }
+
+  function quantize(x) {
+    return Math.round(x / sliderStep) * sliderStep;
+  }
+
+  function sliderPercent(value) {
+    return 100 * (value - sliderMin) / (sliderMax - sliderMin);
+  }
+
+  function setSliderVisual(key) {
+    const slider = sliderMap[key];
+    const value = sliderValues[key];
+    const pct = sliderPercent(value);
+
+    const thumb = slider.querySelector(".slider-thumb");
+    const fill = slider.querySelector(".slider-fill");
+
+    thumb.style.left = `${pct}%`;
+
+    const zeroPct = sliderPercent(0);
+    const left = Math.min(zeroPct, pct);
+    const width = Math.abs(pct - zeroPct);
+    fill.style.left = `${left}%`;
+    fill.style.width = `${width}%`;
+
+    slider.setAttribute("aria-valuenow", value.toFixed(2));
+    valueMap[key].textContent = value.toFixed(2);
+  }
+
+  function setSliderValue(key, value, shouldUpdate = true) {
+    sliderValues[key] = quantize(clamp(value, sliderMin, sliderMax));
+    setSliderVisual(key);
+    if (shouldUpdate) update();
+  }
+
+  function sliderValueFromPointer(slider, clientX) {
+    const rect = slider.getBoundingClientRect();
+    const pct = clamp((clientX - rect.left) / rect.width, 0, 1);
+    return sliderMin + pct * (sliderMax - sliderMin);
+  }
+
+  function installSlider(key) {
+    const slider = sliderMap[key];
+
+    slider.addEventListener("pointerdown", event => {
+      event.preventDefault();
+      slider.setPointerCapture(event.pointerId);
+      setSliderValue(key, sliderValueFromPointer(slider, event.clientX));
+    });
+
+    slider.addEventListener("pointermove", event => {
+      if (!slider.hasPointerCapture(event.pointerId)) return;
+      event.preventDefault();
+      setSliderValue(key, sliderValueFromPointer(slider, event.clientX));
+    });
+
+    slider.addEventListener("keydown", event => {
+      const current = sliderValues[key];
+      let next = current;
+
+      if (event.key === "ArrowLeft" || event.key === "ArrowDown") next = current - sliderStep;
+      else if (event.key === "ArrowRight" || event.key === "ArrowUp") next = current + sliderStep;
+      else if (event.key === "PageDown") next = current - 0.10;
+      else if (event.key === "PageUp") next = current + 0.10;
+      else if (event.key === "Home") next = sliderMin;
+      else if (event.key === "End") next = sliderMax;
+      else return;
+
+      event.preventDefault();
+      setSliderValue(key, next);
+    });
+
+    setSliderVisual(key);
+  }
+
+  function xScale(year, panelX0) {
+    const innerW = panelW - margin.left - margin.right;
+    return panelX0 + margin.left + (year - 1950) / (2020 - 1950) * innerW;
+  }
+
+  function yScale(value, yMin, yMax, panelY0) {
+    const innerH = panelH - margin.top - margin.bottom;
+    return panelY0 + margin.top + (yMax - value) / (yMax - yMin) * innerH;
+  }
+
+  function makePath(values, yMin, yMax, panelX0, panelY0) {
+    return values.map((v, i) => {
+      const cmd = i === 0 ? "M" : "L";
+      return `${cmd}${xScale(years[i], panelX0).toFixed(2)},${yScale(v, yMin, yMax, panelY0).toFixed(2)}`;
+    }).join(" ");
+  }
+
+  function el(name, attrs = {}, text = "") {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", name);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    if (text) node.textContent = text;
+    return node;
+  }
+
+  function niceTicks(min, max, count = 6) {
+    const span = max - min;
+    const step0 = span / Math.max(1, count);
+    const mag = 10 ** Math.floor(Math.log10(Math.abs(step0) || 1));
+    const err = step0 / mag;
+
+    let step;
+    if (err >= 7.5) step = 10 * mag;
+    else if (err >= 3.5) step = 5 * mag;
+    else if (err >= 1.5) step = 2 * mag;
+    else step = mag;
+
+    const start = Math.ceil(min / step) * step;
+    const ticks = [];
+
+    for (let v = start; v <= max + step * 0.5; v += step) {
+      ticks.push(Math.abs(v) < 1e-10 ? 0 : v);
+    }
+
+    return ticks;
+  }
+
+  function drawPanelFrame(panelX0, panelY0, title, yMin, yMax, yLabel) {
+    const group = el("g");
+
+    group.appendChild(el("rect", {
+      x: panelX0,
+      y: panelY0,
+      width: panelW,
+      height: panelH,
+      fill: "none",
+      stroke: "#e5e7eb",
+      "stroke-width": 1
+    }));
+
+    const xTicks = [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020];
+    const yTicks = niceTicks(yMin, yMax, 6);
+
+    yTicks.forEach(t => {
+      const y = yScale(t, yMin, yMax, panelY0);
+
+      group.appendChild(el("line", {
+        x1: panelX0 + margin.left,
+        x2: panelX0 + panelW - margin.right,
+        y1: y,
+        y2: y,
+        stroke: getCssColor("--grid"),
+        "stroke-width": 1,
+        opacity: 0.7
+      }));
+
+      group.appendChild(el("line", {
+        x1: panelX0 + margin.left - 6,
+        x2: panelX0 + margin.left,
+        y1: y,
+        y2: y,
+        stroke: getCssColor("--ink"),
+        "stroke-width": 1
+      }));
+
+      group.appendChild(el("text", {
+        x: panelX0 + margin.left - 10,
+        y: y + 4,
+        "text-anchor": "end",
+        "font-size": 12,
+        fill: getCssColor("--muted")
+      }, t.toFixed(1)));
+    });
+
+    xTicks.forEach(t => {
+      const x = xScale(t, panelX0);
+
+      group.appendChild(el("line", {
+        x1: x,
+        x2: x,
+        y1: panelY0 + margin.top,
+        y2: panelY0 + panelH - margin.bottom,
+        stroke: getCssColor("--grid"),
+        "stroke-width": 1,
+        opacity: 0.7
+      }));
+
+      group.appendChild(el("line", {
+        x1: x,
+        x2: x,
+        y1: panelY0 + panelH - margin.bottom,
+        y2: panelY0 + panelH - margin.bottom + 6,
+        stroke: getCssColor("--ink"),
+        "stroke-width": 1
+      }));
+
+      group.appendChild(el("text", {
+        x: x,
+        y: panelY0 + panelH - margin.bottom + 24,
+        "text-anchor": "middle",
+        "font-size": 12,
+        fill: getCssColor("--muted")
+      }, String(t)));
+    });
+
+    group.appendChild(el("line", {
+      x1: panelX0 + margin.left,
+      x2: panelX0 + panelW - margin.right,
+      y1: panelY0 + panelH - margin.bottom,
+      y2: panelY0 + panelH - margin.bottom,
+      stroke: getCssColor("--ink"),
+      "stroke-width": 1
+    }));
+
+    group.appendChild(el("line", {
+      x1: panelX0 + margin.left,
+      x2: panelX0 + margin.left,
+      y1: panelY0 + margin.top,
+      y2: panelY0 + panelH - margin.bottom,
+      stroke: getCssColor("--ink"),
+      "stroke-width": 1
+    }));
+
+    group.appendChild(el("text", {
+      x: panelX0 + panelW / 2,
+      y: panelY0 + 26,
+      "text-anchor": "middle",
+      "font-size": 18,
+      "font-weight": 700,
+      fill: getCssColor("--ink")
+    }, title));
+
+    group.appendChild(el("text", {
+      x: panelX0 + panelW / 2,
+      y: panelY0 + panelH - 14,
+      "text-anchor": "middle",
+      "font-size": 14,
+      fill: "#374151"
+    }, "Year"));
+
+    group.appendChild(el("text", {
+      x: -(panelY0 + panelH / 2),
+      y: panelX0 + 18,
+      transform: "rotate(-90)",
+      "text-anchor": "middle",
+      "font-size": 14,
+      fill: "#374151"
+    }, yLabel));
+
+    return group;
+  }
+
+  function update() {
+    const obs = observation.y;
+    const betaG = sliderValues.ghg;
+    const betaA = sliderValues.aer;
+    const betaV = sliderValues.volc;
+
+    const ghgContribution = years.map((_, i) => betaG * G[i]);
+    const aerContribution = years.map((_, i) => betaA * A[i]);
+    const volcContribution = years.map((_, i) => betaV * V[i]);
+    const fit = years.map((_, i) => ghgContribution[i] + aerContribution[i] + volcContribution[i]);
+
+    const rms = rmsError(obs, fit);
+    const potentialImprovement = Math.max(0, rms - bestRms);
+    improvementValue.textContent = potentialImprovement.toFixed(2);
+
+    const sharedValues = ghgContribution.concat(aerContribution, volcContribution, obs, fit, [0]);
+    let yMin = Math.min(...sharedValues);
+    let yMax = Math.max(...sharedValues);
+    const yPad = 0.12 * (yMax - yMin || 1);
+    yMin -= yPad;
+    yMax += yPad;
+
+    svg.replaceChildren();
+    svg.appendChild(el("rect", { x: 0, y: 0, width: W, height: H, fill: "white" }));
+
+    const panelY0 = 10;
+    svg.appendChild(drawPanelFrame(leftX0, panelY0, "Scaled fingerprints", yMin, yMax, "Scaled fingerprint amplitude"));
+    svg.appendChild(drawPanelFrame(rightX0, panelY0, observation.label, yMin, yMax, "Index amplitude"));
+
+    const lineAttrs = {
+      fill: "none",
+      "stroke-linejoin": "round",
+      "stroke-linecap": "round"
+    };
+
+    svg.appendChild(el("path", {
+      ...lineAttrs,
+      d: makePath(ghgContribution, yMin, yMax, leftX0, panelY0),
+      stroke: getCssColor("--ghg"),
+      "stroke-width": 3
+    }));
+
+    svg.appendChild(el("path", {
+      ...lineAttrs,
+      d: makePath(aerContribution, yMin, yMax, leftX0, panelY0),
+      stroke: getCssColor("--aer"),
+      "stroke-width": 3
+    }));
+
+    svg.appendChild(el("path", {
+      ...lineAttrs,
+      d: makePath(volcContribution, yMin, yMax, leftX0, panelY0),
+      stroke: getCssColor("--volc"),
+      "stroke-width": 3
+    }));
+
+    svg.appendChild(el("path", {
+      ...lineAttrs,
+      d: makePath(obs, yMin, yMax, rightX0, panelY0),
+      stroke: getCssColor("--obs"),
+      "stroke-width": 3
+    }));
+
+    svg.appendChild(el("path", {
+      ...lineAttrs,
+      d: makePath(fit, yMin, yMax, rightX0, panelY0),
+      stroke: "white",
+      "stroke-width": 8,
+      opacity: 0.95
+    }));
+
+    svg.appendChild(el("path", {
+      ...lineAttrs,
+      d: makePath(fit, yMin, yMax, rightX0, panelY0),
+      stroke: getCssColor("--fit"),
+      "stroke-width": 4,
+      "stroke-dasharray": "10 5"
+    }));
+  }
+
+  function setSliders(ghg, aer, volc) {
+    setSliderValue("ghg", ghg, false);
+    setSliderValue("aer", aer, false);
+    setSliderValue("volc", volc, false);
+    update();
+  }
+
+  correctValuesButton.addEventListener("click", () => {
+    document.querySelectorAll(".correct-box").forEach(box => {
+      box.classList.remove("hidden");
+    });
+    correctValuesButton.textContent = "Correct Values";
+  });
+
+  setZero.addEventListener("click", () => {
+    setSliders(0, 0, 0);
+  });
+
+  installSlider("ghg");
+  installSlider("aer");
+  installSlider("volc");
+  setSliders(0, 0, 0);
+})();
+</script>
+</body>
+</html>
